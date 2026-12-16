@@ -43,7 +43,17 @@ Playwright with the pre-installed browser: `chromium.launch({ executablePath: "/
   shows "Import from Todoist" only with a token; Workflowy mode
   (`doroWorkflowyEnabled` + `doroWorkflowyApiKey` +
   `doroWorkflowyParentInput`) adds a "Workflowy mode … Sync" footer to
-  the timer page and syncs on enable/load once configured. The modal
+  the timer page and syncs on enable/load once configured. The node is
+  dated (`doroWorkflowyParentDate`, a local date key, set when the node
+  is pasted): on any other day, or with no date stored, nothing syncs on
+  load, the footer is replaced by `[data-testid="workflowy-day-prompt"]`
+  at the top of today's page (input "Today's Workflowy node", `Sync`
+  with `exact: true`, and "Keep yesterday's node" / "Keep the node from
+  <day>" / "Keep the saved node"), and new tasks aren't created in
+  Workflowy until one of those is used. There's no `/api/workflowy` in
+  dev: stub it with `page.route("**/api/workflowy", ...)`, answering by
+  the POSTed `op` (`list` by `parentId`, absent for the root; `create`
+  returns `{ item_id }`). The modal
   fades out over ~200ms, so wait for it to detach before asserting on
   the page behind it.
 - **Backup**: the settings modal's Backup section has "Export data"
@@ -159,6 +169,8 @@ Playwright with the pre-installed browser: `chromium.launch({ executablePath: "/
 - **Links**: task/subtask text renders through `LinkedText`: bare
   http(s)/www URLs and `[label](url)` become `<a target="_blank">`
   (locate with `a[href='...']`); clicks on them stop propagation.
+  `#tag` / `@tag` words render as `[data-testid="tag"]` pills (class
+  `tag-pill`, hue from the tag's name via `--tag-hue`).
 - **Use a tall viewport** (e.g. 1280x2000). With a few tasks the Next/Done
   lists fall below the default 720px fold and mouse events silently miss.
 - **Drag & drop** (dnd-kit, 8px pointer activation): mouse.down on the row

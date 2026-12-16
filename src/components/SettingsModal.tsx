@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { FEATURE_DEFINITIONS } from "@/lib/settings";
+import { formatDay } from "@/lib/dates";
 import {
   backupFilename,
   createBackup,
@@ -191,7 +192,8 @@ function SettingsModal({
 }: SettingsModalProps) {
   const { features, setFeature, todoist, setTodoist, workflowy, setWorkflowy } =
     settings;
-  const { syncNow, syncing, status, error, canSync } = workflowySync;
+  const { syncNow, syncing, status, error, canSync, needsNode } =
+    workflowySync;
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
@@ -284,7 +286,7 @@ function SettingsModal({
             <ToggleRow
               id="workflowy-mode"
               label="Workflowy mode"
-              description="Sync the day's tasks with the children of a Workflowy node, both ways."
+              description="Sync the day's tasks with the children of a Workflowy node, both ways. Each new day asks for that day's node."
               checked={workflowy.enabled}
               onCheckedChange={(on) => setWorkflowy({ enabled: on })}
             />
@@ -329,7 +331,17 @@ function SettingsModal({
                   }
                 >
                   {error ??
-                    status ?? (
+                    status ??
+                    (needsNode ? (
+                      <>
+                        This node is from{" "}
+                        {workflowy.parentDate
+                          ? formatDay(workflowy.parentDate)
+                          : "an earlier day"}
+                        . Paste today's node, or press Sync to keep using
+                        this one.
+                      </>
+                    ) : (
                       <>
                         Get an API key at{" "}
                         <a
@@ -342,7 +354,7 @@ function SettingsModal({
                         </a>
                         .
                       </>
-                    )}
+                    ))}
                 </p>
               </div>
             )}

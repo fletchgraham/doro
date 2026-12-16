@@ -18,7 +18,8 @@ Doro is like a doctor's notepad—start fresh each morning. The Day page is a to
 - Projects page for longer-term planning, with story points and progress (see below)
 - Subtasks: a checklist inside any task (see below)
 - Templates: named subtask lists, applied with `/name` slash commands (see below)
-- Links in task and subtask text open in a new tab
+- Links in task and subtask text open in a new tab, and `#tags` show as
+  colored pills
 - A ⋮ menu on every task (see below) for its color, link, notes and delete
 - Quick task entry with keyboard shortcuts
 - Export tasks to clipboard
@@ -117,6 +118,11 @@ page. Everything in it is saved as you change it:
 - **Workflowy mode**: two-way sync between the day's tasks and the
   children of one Workflowy node (paste a node link or UUID and your API
   key). The timer page shows a Sync button and the last sync's result.
+  A node holds one day's tasks, so it's remembered for the day it was
+  pasted on: the next day nothing is pulled from it or added to it, and
+  the Day page asks for today's node instead (or "Keep yesterday's node"
+  to carry on with the same one). Edits to tasks already linked to a
+  node, such as ticking off one of yesterday's, still reach Workflowy.
 
 Flags live in `doroFeatures` in localStorage; the first load carries the
 old "Show accomplishable" switch over.
@@ -193,6 +199,16 @@ URLs in a task's or subtask's text (`https://...`, `http://...` or
 `www....`) render as links that open in a new tab, as do markdown-style
 `[label](https://...)` links. Trailing punctuation stays outside the
 link. Clicking a link doesn't select, drag or start editing the row.
+
+## Tags
+
+A `#tag` or `@tag` in a task's or subtask's text (as in Workflowy) shows
+as a small pill, e.g. `Correr 5k #salud`. Each tag gets its own color,
+worked out from its name, so `#salud` looks the same on every task and
+page. Tags can hold accented letters, digits, `_` and inner hyphens
+(`#año-2026`); they need a letter, so `#12` stays plain text, as do
+email addresses. The text itself is unchanged: editing a task shows the
+tag as typed, and exports and Workflowy get it as written.
 
 ## Keyboard Shortcuts
 

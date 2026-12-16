@@ -3,6 +3,7 @@ import {
   loadFeatureFlags,
   loadTodoistSettings,
   loadWorkflowySettings,
+  patchWorkflowySettings,
   saveFeatureFlags,
   saveTodoistSettings,
   saveWorkflowySettings,
@@ -11,6 +12,7 @@ import {
   type TodoistSettings,
   type WorkflowySettings,
 } from "../lib/settings";
+import { todayKey } from "../lib/dates";
 
 // Everything the settings modal edits, apart from the theme (useTheme) and
 // gold rates (App), which have their own stores.
@@ -37,20 +39,10 @@ const useSettings = () => {
   const setTodoist = (patch: Partial<TodoistSettings>) =>
     setTodoistState((s) => ({ ...s, ...patch }));
 
-  // The parent node input is what the user pasted; the id it resolved to
-  // is only valid for that input, so changing one forgets the other
+  // A different parent node forgets the id the old one resolved to and
+  // is dated today (see patchWorkflowySettings)
   const setWorkflowy = (patch: Partial<WorkflowySettings>) =>
-    setWorkflowyState((s) => {
-      const next = { ...s, ...patch };
-      if (
-        patch.parentInput !== undefined &&
-        patch.parentInput !== s.parentInput &&
-        patch.parentId === undefined
-      ) {
-        next.parentId = "";
-      }
-      return next;
-    });
+    setWorkflowyState((s) => patchWorkflowySettings(s, patch, todayKey()));
 
   return {
     features,

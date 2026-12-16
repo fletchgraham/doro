@@ -6,6 +6,7 @@ import TasksView from "./components/TasksView";
 import AddTaskModal from "./components/AddTaskModal";
 import SwitchTaskModal from "./components/SwitchTaskModal";
 import WorkflowyStatus from "./components/WorkflowyStatus";
+import WorkflowyDayPrompt from "./components/WorkflowyDayPrompt";
 import ColorGoals from "./components/ColorGoals";
 import GoldSettingsModal from "./components/GoldSettingsModal";
 import SettingsModal from "./components/SettingsModal";
@@ -166,7 +167,8 @@ function App() {
   const workflowySync = useWorkflowySync(
     taskManager,
     settings.workflowy,
-    settings.setWorkflowy
+    settings.setWorkflowy,
+    today
   );
   const route = useHashRoute();
   const onWeekPage = route === "week";
@@ -814,6 +816,13 @@ function App() {
         </span>
         </div>
       </div>
+      {workflowySync.needsNode && viewingToday && (
+        <WorkflowyDayPrompt
+          sync={workflowySync}
+          today={today}
+          nodeDate={settings.workflowy.parentDate}
+        />
+      )}
       {features.goals && viewingToday && (
         <ColorGoals
           progress={progressByColor}
@@ -957,7 +966,7 @@ function App() {
           onOpenSettings={() => setIsSettingsOpen(true)}
         />
       )}
-      {settings.workflowy.enabled && (
+      {settings.workflowy.enabled && !workflowySync.needsNode && (
         <WorkflowyStatus
           sync={workflowySync}
           onOpenSettings={() => setIsSettingsOpen(true)}

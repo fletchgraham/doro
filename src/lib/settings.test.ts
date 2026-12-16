@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_FEATURES,
+  isWorkflowyNodeStale,
   parseFeatureFlags,
   parseTodoistSettings,
+  patchWorkflowySettings,
+  type WorkflowySettings,
 } from "./settings";
 
 describe("parseFeatureFlags", () => {
@@ -72,5 +75,71 @@ describe("parseTodoistSettings", () => {
       token: "",
       label: "work",
     });
+  });
+});
+
+describe("workflowy node per day", () => {
+  const monday = "2026-12-14";
+  const tuesday = "2026-12-15";
+  const settings: WorkflowySettings = {
+    enabled: true,
+    apiKey: "key",
+    parentInput: "https://workflowy.com/#/aaaaaaaaaaaa",
+    parentId: "00000000-0000-0000-0000-aaaaaaaaaaaa",
+    parentDate: monday,
+  };
+
+  it("is fresh on the day the node was picked and stale after", () => {
+    expect(isWorkflowyNodeStale(settings, monday)).toBe(false);
+    expect(isWorkflowyNodeStale(settings, tuesday)).toBe(true);
+  });
+
+  it("treats a node saved without a day as stale", () => {
+    expect(isWorkflowyNodeStale({ ...settings, parentDate: "" }, monday)).toBe(
+      true
+    );
+  });
+
+  it("has nothing to be stale without a node", () => {
+    expect(
+      isWorkflowyNodeStale(
+        { ...settings, parentInput: "  ", parentId: "", parentDate: "" },
+        tuesday
+      )
+    ).toBe(false);
+  });
+
+  it("dates a newly pasted node today and forgets the old id", () => {
+    expect(
+      patchWorkflowySettings(
+        settings,
+        { parentInput: "https://workflowy.com/#/bbbbbbbbbbbb" },
+        tuesday
+      )
+    ).toEqual({
+      ...settings,
+      parentInput: "https://workflowy.com/#/bbbbbbbbbbbb",
+      parentId: "",
+      parentDate: tuesday,
+    });
+  });
+
+  it("leaves the node's id and day alone on other edits", () => {
+    expect(
+      patchWorkflowySettings(settings, { apiKey: "other" }, tuesday)
+    ).toEqual({ ...settings, apiKey: "other" });
+    expect(
+      patchWorkflowySettings(
+        settings,
+        { parentInput: settings.parentInput },
+        tuesday
+      )
+    ).toEqual(settings);
+  });
+
+  it("keeps the old node for a new day when only the day is patched", () => {
+    expect(
+      patchWorkflowySettings(settings, { parentDate: tuesday }, tuesday)
+    ).toEqual({ ...settings, parentDate: tuesday });
   });
 });
