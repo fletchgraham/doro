@@ -138,19 +138,60 @@ export interface WorkflowySettings {
   parentInput: string;
   // The UUID that input resolved to; cleared whenever the input changes
   parentId: string;
+  // The day (local date key) the node was picked for. A node holds one
+  // day's tasks, so on any other day it's stale until confirmed or replaced
+  parentDate: string;
 }
 
 export const WORKFLOWY_ENABLED_KEY = "doroWorkflowyEnabled";
 export const WORKFLOWY_API_KEY_KEY = "doroWorkflowyApiKey";
 export const WORKFLOWY_PARENT_INPUT_KEY = "doroWorkflowyParentInput";
 export const WORKFLOWY_PARENT_ID_KEY = "doroWorkflowyParentId";
+export const WORKFLOWY_PARENT_DATE_KEY = "doroWorkflowyParentDate";
 
 export const loadWorkflowySettings = (): WorkflowySettings => ({
   enabled: localStorage.getItem(WORKFLOWY_ENABLED_KEY) === "true",
   apiKey: localStorage.getItem(WORKFLOWY_API_KEY_KEY) ?? "",
   parentInput: localStorage.getItem(WORKFLOWY_PARENT_INPUT_KEY) ?? "",
   parentId: localStorage.getItem(WORKFLOWY_PARENT_ID_KEY) ?? "",
+  parentDate: localStorage.getItem(WORKFLOWY_PARENT_DATE_KEY) ?? "",
 });
+
+const hasWorkflowyNode = (settings: WorkflowySettings): boolean =>
+  !!(settings.parentId || settings.parentInput.trim());
+
+/**
+ * True when a node is set but was picked for another day. Workflowy keeps
+ * one node per day, so syncing yesterday's node would pull its tasks into
+ * today; a stale node is left alone until the user gives today's node or
+ * says to keep this one. A node saved before days were tracked has no
+ * date and counts as stale once.
+ */
+export const isWorkflowyNodeStale = (
+  settings: WorkflowySettings,
+  today: string
+): boolean => hasWorkflowyNode(settings) && settings.parentDate !== today;
+
+/**
+ * Apply an edit to the Workflowy settings. The resolved id and the day
+ * belong to the pasted node, so a different node forgets the old id and
+ * is dated today, unless the patch says otherwise.
+ */
+export const patchWorkflowySettings = (
+  settings: WorkflowySettings,
+  patch: Partial<WorkflowySettings>,
+  today: string
+): WorkflowySettings => {
+  const next = { ...settings, ...patch };
+  if (
+    patch.parentInput !== undefined &&
+    patch.parentInput !== settings.parentInput
+  ) {
+    if (patch.parentId === undefined) next.parentId = "";
+    if (patch.parentDate === undefined) next.parentDate = today;
+  }
+  return next;
+};
 
 export const saveWorkflowySettings = (settings: WorkflowySettings): void => {
   localStorage.setItem(WORKFLOWY_ENABLED_KEY, String(settings.enabled));
@@ -161,4 +202,7 @@ export const saveWorkflowySettings = (settings: WorkflowySettings): void => {
   if (settings.parentId)
     localStorage.setItem(WORKFLOWY_PARENT_ID_KEY, settings.parentId);
   else localStorage.removeItem(WORKFLOWY_PARENT_ID_KEY);
+  if (settings.parentDate)
+    localStorage.setItem(WORKFLOWY_PARENT_DATE_KEY, settings.parentDate);
+  else localStorage.removeItem(WORKFLOWY_PARENT_DATE_KEY);
 };

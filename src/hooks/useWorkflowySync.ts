@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import type Task from "../types/Task";
-import type { WorkflowySettings } from "../lib/settings";
+import {
+  isWorkflowyNodeStale,
+  patchWorkflowySettings,
+  type WorkflowySettings,
+} from "../lib/settings";
 import { todayKey } from "../lib/dates";
 import {
   completeNode,
@@ -26,19 +30,28 @@ export interface WorkflowyTaskManager {
  * Two-way sync between today's tasks and the children of a Workflowy
  * node: pulls on demand (and once on load), pushes local edits as they
  * happen. Settings come from the settings modal; this only writes back
- * the resolved parent id.
+ * the resolved parent id and the day the node is for.
+ *
+ * A node holds one day's tasks. Once the day changes the saved node is
+ * stale: nothing is pulled from it or added to it until the user gives
+ * today's node (syncWithNode) or keeps the old one (syncNow).
  */
 export default function useWorkflowySync(
   taskManager: WorkflowyTaskManager,
   settings: WorkflowySettings,
-  onChange: (patch: Partial<WorkflowySettings>) => void
+  onChange: (patch: Partial<WorkflowySettings>) => void,
+  today: string = todayKey()
 ) {
   const { enabled, apiKey, parentInput, parentId } = settings;
   const [syncing, setSyncing] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const configured = enabled && !!apiKey && !!parentId;
+  const stale = isWorkflowyNodeStale(settings, today);
+  // Edits to tasks already linked to a node reach it by its own id, so
+  // they keep flowing on a new day; only adding under the parent waits
+  const linked = enabled && !!apiKey && !!parentId;
+  const configured = linked && !stale;
 
   // Latest state for async callbacks and debounced pushes
   const tasksRef = useRef(taskManager.tasks);
@@ -49,6 +62,19 @@ export default function useWorkflowySync(
   settingsRef.current = settings;
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const todayRef = useRef(today);
+  todayRef.current = today;
+
+  // Settings edits made here are needed by the async code below before
+  // the next render delivers them, so the ref is brought up to date too
+  const applySettings = (patch: Partial<WorkflowySettings>) => {
+    settingsRef.current = patchWorkflowySettings(
+      settingsRef.current,
+      patch,
+      todayRef.current
+    );
+    onChangeRef.current(patch);
+  };
 
   const prevTasksRef = useRef<Task[] | null>(null);
   // Set while applying a remote merge so the diff effect doesn't push the
@@ -68,18 +94,21 @@ export default function useWorkflowySync(
    * by walking the tree once and caching the result.
    */
   const ensureParentId = async (key: string): Promise<string> => {
-    const current = settingsRef.current;
-    if (current.parentId) return current.parentId;
-    const target = parseParentInput(current.parentInput);
+    const node = settingsRef.current;
+    if (node.parentId) return node.parentId;
+    const target = parseParentInput(node.parentInput);
     if (!target) {
       throw new Error("Paste a Workflowy node link or UUID first");
     }
     const resolved = await resolveParentId(key, target);
-    onChangeRef.current({ parentId: resolved });
+    // Unless a different node was pasted while the tree was being walked
+    if (settingsRef.current.parentInput === node.parentInput) {
+      applySettings({ parentId: resolved });
+    }
     return resolved;
   };
 
-  const syncNow = async () => {
+  const pull = async () => {
     const key = settingsRef.current.apiKey;
     if (!key) {
       setError("Enter your Workflowy API key first");
@@ -103,26 +132,65 @@ export default function useWorkflowySync(
     }
   };
 
+  /**
+   * Sync with the saved node. Asking for it is also the answer to "is
+   * this still the node for today?", so a node from an earlier day is
+   * kept for today.
+   */
+  const syncNow = async () => {
+    if (settingsRef.current.parentDate !== todayRef.current) {
+      applySettings({ parentDate: todayRef.current });
+    }
+    await pull();
+  };
+
+  /** Switch to a different node (today's) and sync with it. */
+  const syncWithNode = async (input: string) => {
+    if (!parseParentInput(input)) {
+      setStatus(null);
+      setError("That doesn't look like a Workflowy node link or UUID");
+      return;
+    }
+    applySettings({
+      parentInput: input.trim(),
+      parentId: "",
+      parentDate: todayRef.current,
+    });
+    await pull();
+  };
+
   // Pull from workflowy once on load when the mode is already configured,
-  // and again whenever the mode is switched on with a key and node in place
+  // and again whenever the mode is switched on with a key and node in
+  // place. Never from a stale node: that waits for the user's answer.
   const prevEnabledRef = useRef<boolean | null>(null);
   useEffect(() => {
     const wasEnabled = prevEnabledRef.current;
     prevEnabledRef.current = enabled;
     const current = settingsRef.current;
+    const fresh = !isWorkflowyNodeStale(current, todayRef.current);
     if (wasEnabled === null) {
-      if (enabled && current.apiKey && current.parentId) syncNow();
+      if (enabled && fresh && current.apiKey && current.parentId) pull();
       return;
     }
     if (enabled && !wasEnabled) {
       setError(null);
       setStatus(null);
-      if (current.apiKey && (current.parentId || current.parentInput.trim())) {
-        syncNow();
+      if (
+        fresh &&
+        current.apiKey &&
+        (current.parentId || current.parentInput.trim())
+      ) {
+        pull();
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled]);
+
+  // Yesterday's result says nothing about today
+  useEffect(() => {
+    setError(null);
+    setStatus(null);
+  }, [today]);
 
   const schedulePush = (taskId: string, push: () => Promise<void>) => {
     const timers = pushTimersRef.current;
@@ -169,7 +237,7 @@ export default function useWorkflowySync(
     const prev = prevTasksRef.current;
     prevTasksRef.current = taskManager.tasks;
 
-    if (!configured || prev === null) return;
+    if (!linked || prev === null) return;
     if (suppressDiffRef.current) {
       suppressDiffRef.current = false;
       return;
@@ -181,9 +249,10 @@ export default function useWorkflowySync(
       const before = prevById.get(task.id);
 
       // Newly added in doro for today: append it under the workflowy
-      // parent node (tasks planned for other days stay local)
+      // parent node (tasks planned for other days stay local, as does
+      // everything while the node is still an earlier day's)
       if (!before) {
-        if (!task.workflowyId && task.date === todayKey()) {
+        if (configured && !task.workflowyId && task.date === todayKey()) {
           createInWorkflowy(task, apiKey, parentId);
         }
         continue;
@@ -218,12 +287,23 @@ export default function useWorkflowySync(
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [taskManager.tasks, configured, apiKey, parentId]);
+  }, [taskManager.tasks, linked, configured, apiKey, parentId]);
 
   // Sync is possible once there's a key and something to resolve
   const canSync = !!apiKey && !!(parentId || parentInput.trim());
+  // The day has changed since the node was picked: time to ask for today's
+  const needsNode = enabled && canSync && stale;
 
-  return { syncNow, syncing, status, error, configured, canSync };
+  return {
+    syncNow,
+    syncWithNode,
+    syncing,
+    status,
+    error,
+    configured,
+    canSync,
+    needsNode,
+  };
 }
 
 export type WorkflowySync = ReturnType<typeof useWorkflowySync>;
