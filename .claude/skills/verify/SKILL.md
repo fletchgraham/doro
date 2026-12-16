@@ -170,7 +170,17 @@ Playwright with the pre-installed browser: `chromium.launch({ executablePath: "/
   http(s)/www URLs and `[label](url)` become `<a target="_blank">`
   (locate with `a[href='...']`); clicks on them stop propagation.
   `#tag` / `@tag` words render as `[data-testid="tag"]` pills (class
-  `tag-pill`, hue from the tag's name via `--tag-hue`).
+  `tag-pill`, colored through `--tag-hue` / `--tag-chroma`; compare
+  computed `background-color` to tell colors apart).
+- **Tag colors**: Settings › "Tag colors" closes settings and opens
+  `[data-testid="tag-colors-modal"]`: one
+  `[data-testid="tag-color-row"][data-tag="#salud"]` per tag in use
+  (day tasks of any date, project tasks, subtasks, templates), each a
+  radiogroup of palette swatches (`role="radio"`, names Red … Pink,
+  Gray; ids in `TAG_COLORS`, `src/lib/tags.ts`). Picks save to
+  `doroTagColors` (`{ "#salud": "green" }`, keyed by the lowercased tag
+  with its sigil); unlisted tags keep a color hashed from their name.
+  "Reset to automatic" empties it.
 - **Use a tall viewport** (e.g. 1280x2000). With a few tasks the Next/Done
   lists fall below the default 720px fold and mouse events silently miss.
 - **Drag & drop** (dnd-kit, 8px pointer activation): mouse.down on the row

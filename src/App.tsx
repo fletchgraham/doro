@@ -20,6 +20,9 @@ import useTheme from "./hooks/useTheme";
 import useProjects from "./hooks/useProjects";
 import useTemplates, { TemplatesContext } from "./hooks/useTemplates";
 import useSettings, { SettingsContext } from "./hooks/useSettings";
+import useTagColors, { TagColorsContext } from "./hooks/useTagColors";
+import TagColorsModal from "./components/TagColorsModal";
+import { collectTags } from "./lib/tags";
 import useWorkflowySync from "./hooks/useWorkflowySync";
 import useHashRoute, { routeHash, type Route } from "./hooks/useHashRoute";
 import type Task from "./types/Task";
@@ -143,6 +146,7 @@ function App() {
   const [isColorBreakdownOpen, setIsColorBreakdownOpen] = useState(false);
   const [isGoldSettingsOpen, setIsGoldSettingsOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isTagColorsOpen, setIsTagColorsOpen] = useState(false);
   const [goldSettings, setGoldSettings] = useState(loadGoldSettings);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [pausedLong, setPausedLong] = useState(false);
@@ -164,12 +168,27 @@ function App() {
   const { theme, setTheme } = useTheme();
   const settings = useSettings();
   const { features } = settings;
+  const tagColors = useTagColors();
   const workflowySync = useWorkflowySync(
     taskManager,
     settings.workflowy,
     settings.setWorkflowy,
     today
   );
+  // Every tag in use, for the Tag colors modal: wherever text is
+  // rendered with pills, i.e. tasks on any day, project tasks, their
+  // subtasks, and the templates that turn into them
+  const usedTags = useMemo(() => {
+    const texts: string[] = [];
+    for (const task of [...taskManager.tasks, ...projectManager.state.tasks]) {
+      texts.push(task.text);
+      for (const subtask of task.subtasks ?? []) texts.push(subtask.text);
+    }
+    for (const template of templateManager.templates) {
+      texts.push(template.name, ...template.steps);
+    }
+    return collectTags(texts);
+  }, [taskManager.tasks, projectManager.state.tasks, templateManager.templates]);
   const route = useHashRoute();
   const onWeekPage = route === "week";
   const onProjectsPage = route === "projects";
@@ -683,6 +702,7 @@ function App() {
   return (
     <SettingsContext.Provider value={settings}>
     <TemplatesContext.Provider value={templateManager.templates}>
+    <TagColorsContext.Provider value={tagColors.choices}>
     <main
       className="w-full max-w-2xl mx-auto px-4 py-8"
       onClick={() => setSelectedTaskId(null)}
@@ -998,6 +1018,17 @@ function App() {
         onThemeChange={setTheme}
         settings={settings}
         workflowySync={workflowySync}
+        tagCount={usedTags.length}
+        onOpenTagColors={() => {
+          setIsSettingsOpen(false);
+          setIsTagColorsOpen(true);
+        }}
+      />
+      <TagColorsModal
+        isOpen={isTagColorsOpen}
+        onClose={() => setIsTagColorsOpen(false)}
+        tags={usedTags}
+        manager={tagColors}
       />
 
       {/* Color breakdown modal */}
@@ -1058,6 +1089,7 @@ function App() {
         </div>
       )}
     </main>
+    </TagColorsContext.Provider>
     </TemplatesContext.Provider>
     </SettingsContext.Provider>
   );

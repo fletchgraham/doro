@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { hasLinks, linkify, tagHue } from "./linkify";
+import { hasLinks, linkify } from "./linkify";
 
 test("plain text is one segment", () => {
   expect(linkify("just a task")).toEqual([{ type: "text", text: "just a task" }]);
@@ -74,27 +74,27 @@ test("a bare scheme or www. alone is not a link", () => {
 
 test("#tags and @tags become tag segments", () => {
   expect(linkify("#salud correr 5k")).toEqual([
-    { type: "tag", text: "#salud", name: "salud" },
+    { type: "tag", text: "#salud", id: "#salud" },
     { type: "text", text: " correr 5k" },
   ]);
   expect(linkify("llamar a mamá #Familia @casa")).toEqual([
     { type: "text", text: "llamar a mamá " },
-    { type: "tag", text: "#Familia", name: "familia" },
+    { type: "tag", text: "#Familia", id: "#familia" },
     { type: "text", text: " " },
-    { type: "tag", text: "@casa", name: "casa" },
+    { type: "tag", text: "@casa", id: "@casa" },
   ]);
 });
 
 test("tags take accents, digits, underscores and inner hyphens", () => {
   expect(linkify("#año-2026, #diseño_web.")).toEqual([
-    { type: "tag", text: "#año-2026", name: "año-2026" },
+    { type: "tag", text: "#año-2026", id: "#año-2026" },
     { type: "text", text: ", " },
-    { type: "tag", text: "#diseño_web", name: "diseño_web" },
+    { type: "tag", text: "#diseño_web", id: "#diseño_web" },
     { type: "text", text: "." },
   ]);
   expect(linkify("(#trabajo)")).toEqual([
     { type: "text", text: "(" },
-    { type: "tag", text: "#trabajo", name: "trabajo" },
+    { type: "tag", text: "#trabajo", id: "#trabajo" },
     { type: "text", text: ")" },
   ]);
 });
@@ -121,7 +121,7 @@ test("a URL's fragment is not a tag", () => {
       href: "https://workflowy.com/#/abc123",
     },
     { type: "text", text: " " },
-    { type: "tag", text: "#work", name: "work" },
+    { type: "tag", text: "#work", id: "#work" },
   ]);
   expect(linkify("[docs](https://a.test/x#intro)")).toEqual([
     { type: "link", text: "docs", href: "https://a.test/x#intro" },
@@ -129,15 +129,7 @@ test("a URL's fragment is not a tag", () => {
   expect(hasLinks("#work only")).toBe(false);
 });
 
-test("a tag keeps its hue whatever its case, and tags differ", () => {
-  expect(linkify("#Salud")[0]).toMatchObject({ name: "salud" });
-  const names = ["salud", "trabajo", "familia", "casa", "finanzas", "aprender"];
-  const hues = names.map(tagHue);
-  expect(hues).toEqual(names.map(tagHue));
-  for (const hue of hues) {
-    expect(Number.isInteger(hue)).toBe(true);
-    expect(hue).toBeGreaterThanOrEqual(0);
-    expect(hue).toBeLessThan(360);
-  }
-  expect(new Set(hues).size).toBe(names.length);
+test("a tag's id ignores case and keeps its sigil", () => {
+  expect(linkify("#Salud")[0]).toMatchObject({ text: "#Salud", id: "#salud" });
+  expect(linkify("@Casa")[0]).toMatchObject({ id: "@casa" });
 });

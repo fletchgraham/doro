@@ -6,9 +6,9 @@
 export type TextSegment =
   | { type: "text"; text: string }
   | { type: "link"; text: string; href: string }
-  // `text` is the tag as typed ("#Salud"), `name` what identifies it
-  // ("salud"): the same tag in any case gets the same color
-  | { type: "tag"; text: string; name: string };
+  // `text` is the tag as typed ("#Salud"), `id` what identifies it
+  // ("#salud"): the same tag in any case gets the same color
+  | { type: "tag"; text: string; id: string };
 
 // A markdown link, or a bare URL running to the next whitespace/angle
 // bracket. Trailing punctuation is trimmed off bare URLs afterwards.
@@ -53,11 +53,7 @@ const splitTags = (text: string): TextSegment[] => {
   for (const match of text.matchAll(TAG_PATTERN)) {
     const start = match.index;
     if (start > last) segments.push({ type: "text", text: text.slice(last, start) });
-    segments.push({
-      type: "tag",
-      text: match[0],
-      name: match[0].slice(1).toLowerCase(),
-    });
+    segments.push({ type: "tag", text: match[0], id: match[0].toLowerCase() });
     last = start + match[0].length;
   }
   if (last < text.length) segments.push({ type: "text", text: text.slice(last) });
@@ -72,20 +68,6 @@ export const linkify = (text: string): TextSegment[] =>
   splitLinks(text).flatMap((segment) =>
     segment.type === "text" ? splitTags(segment.text) : [segment]
   );
-
-/**
- * A stable hue (degrees, 0-359) for a tag, so an area of life keeps one
- * color everywhere it appears. The name is hashed (FNV-1a, which spreads
- * short similar words far apart) straight onto the color wheel.
- */
-export const tagHue = (name: string): number => {
-  let hash = 0x811c9dc5;
-  for (const char of name) {
-    hash ^= char.codePointAt(0) ?? 0;
-    hash = Math.imul(hash, 0x01000193) >>> 0;
-  }
-  return hash % 360;
-};
 
 const splitLinks = (text: string): TextSegment[] => {
   const segments: TextSegment[] = [];

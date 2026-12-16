@@ -19,9 +19,10 @@
   }
 }
 
-/* A #tag or @tag in task text (see LinkedText). Sized in em so it fits
-   any row, from subtasks to the active task's heading; --tag-hue is set
-   per tag. An inline-block also keeps a done task's strike-through off
+/* A #tag or @tag in task text (see TagPill). Sized in em so it fits any
+   row, from subtasks to the active task's heading. Its color is a hue
+   from the tag palette, set per tag as --tag-hue, with --tag-chroma 0
+   for gray. An inline-block also keeps a done task's strike-through off
    the pill, which fades instead. */
 .tag-pill {
   display: inline-block;
@@ -32,8 +33,8 @@
   line-height: 1.4;
   white-space: nowrap;
   vertical-align: 0.06em;
-  background: oklch(0.94 0.045 var(--tag-hue, 0));
-  color: oklch(0.42 0.13 var(--tag-hue, 0));
+  background: oklch(0.93 calc(0.055 * var(--tag-chroma, 1)) var(--tag-hue, 0));
+  color: oklch(0.42 calc(0.14 * var(--tag-chroma, 1)) var(--tag-hue, 0));
 }
 .tag-pill-sigil {
   opacity: 0.55;
@@ -42,8 +43,12 @@
   opacity: 0.6;
 }
 .dark .tag-pill {
-  background: oklch(0.33 0.07 var(--tag-hue, 0));
-  color: oklch(0.88 0.09 var(--tag-hue, 0));
+  background: oklch(0.34 calc(0.08 * var(--tag-chroma, 1)) var(--tag-hue, 0));
+  color: oklch(0.89 calc(0.1 * var(--tag-chroma, 1)) var(--tag-hue, 0));
+}
+/* The same palette at full strength, for the color pickers */
+.tag-swatch {
+  background: oklch(0.72 calc(0.15 * var(--tag-chroma, 1)) var(--tag-hue, 0));
 }
 
 body {

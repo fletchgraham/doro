@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from "react";
-import { Download, Monitor, Moon, Sun, Upload } from "lucide-react";
+import { Download, Monitor, Moon, Sun, Tags, Upload } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -34,6 +34,9 @@ interface SettingsModalProps {
   onThemeChange: (theme: Theme) => void;
   settings: SettingsManager;
   workflowySync: WorkflowySync;
+  // How many different tags are in use, and the way to their colors
+  tagCount: number;
+  onOpenTagColors: () => void;
 }
 
 const THEMES: Array<{ value: Theme; label: string; icon: ReactNode }> = [
@@ -189,6 +192,8 @@ function SettingsModal({
   onThemeChange,
   settings,
   workflowySync,
+  tagCount,
+  onOpenTagColors,
 }: SettingsModalProps) {
   const { features, setFeature, todoist, setTodoist, workflowy, setWorkflowy } =
     settings;
@@ -232,6 +237,20 @@ function SettingsModal({
                   {t.label}
                 </Button>
               ))}
+            </div>
+          </Section>
+
+          <Section title="Tags">
+            <div className="flex items-center justify-between gap-4">
+              <p className="text-xs text-muted-foreground">
+                {tagCount === 0
+                  ? "A #tag in a task's name shows as a colored pill."
+                  : `${tagCount} tag${tagCount === 1 ? "" : "s"} in use. Each shows as a pill in its own color.`}
+              </p>
+              <Button variant="outline" size="sm" onClick={onOpenTagColors}>
+                <Tags />
+                Tag colors
+              </Button>
             </div>
           </Section>
 

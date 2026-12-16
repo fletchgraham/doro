@@ -203,9 +203,15 @@ link. Clicking a link doesn't select, drag or start editing the row.
 ## Tags
 
 A `#tag` or `@tag` in a task's or subtask's text (as in Workflowy) shows
-as a small pill, e.g. `Correr 5k #salud`. Each tag gets its own color,
+as a small pill, e.g. `Correr 5k #salud`. Each tag starts on a color
 worked out from its name, so `#salud` looks the same on every task and
-page. Tags can hold accented letters, digits, `_` and inner hyphens
+page. To choose the colors yourself, open Settings and press "Tag
+colors": it lists every tag used in your tasks, projects and templates
+(most used first, with how many places use it) beside a palette of
+twelve colors. A pick applies at once everywhere the tag shows, and
+"Reset to automatic" drops all the picks. `#Salud` and `#salud` are one
+tag; `#casa` and `@casa` are two. Picks are stored in `doroTagColors` in
+localStorage and travel with a backup. Tags can hold accented letters, digits, `_` and inner hyphens
 (`#año-2026`); they need a letter, so `#12` stays plain text, as do
 email addresses. The text itself is unchanged: editing a task shows the
 tag as typed, and exports and Workflowy get it as written.
